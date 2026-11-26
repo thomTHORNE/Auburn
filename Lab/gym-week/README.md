@@ -62,6 +62,8 @@ Put `lab.keystore` at `android/app/lab.keystore` first. It is not committed. Bui
 - **intervals.icu** is built in. Enter the athlete id and API key; the key stays on the phone and is left out of exports. **Pull** takes every activity's original FIT file, a few to a page, from the oldest.
 - **Provider demo**, from `Lab/provider-demo/`, installed afterwards, shows the app taking a provider it was not built with.
 
+**Forget** on a provider deletes its archived records and takes it out of every activity: an activity only it gave is removed, one another provider also gave stays. A provider that has been uninstalled is still listed, as not found, until what it gave is forgotten.
+
 Everything a provider serves is archived under the app's documents, file for file, whether the app reads it or not. The archive is not part of an export.
 
 ## Keeping the data

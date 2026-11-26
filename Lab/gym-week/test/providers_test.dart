@@ -76,6 +76,17 @@ void main() {
     expect(activities.length, 3);
   });
 
+  test('forgetting a provider removes what only it gave and keeps what another also gave', () {
+    final activities = <Activity>[];
+    takeSession(activities, 'app.watchsync', session('2445C0000677/logbook/1'));
+    takeSession(activities, 'intervals.icu', session('activity/i1'));
+    takeSession(activities, 'app.auburn.providerdemo', session('demo/run-1', device: 'demo:0001', start: '2026-11-21T06:30:00Z'));
+    expect(activities.length, 2);
+    expect(forgetSource(activities, 'app.auburn.providerdemo'), 1);
+    expect(forgetSource(activities, 'intervals.icu'), 0);
+    expect(activities.single.sources, ['app.watchsync|2445C0000677/logbook/1']);
+  });
+
   test('the FIT reader passes over messages and fields it does not know', () {
     final f = readFit(fitFile());
     expect(f.manufacturer, 23);
@@ -96,5 +107,8 @@ void main() {
       expect(tester.takeException(), null, reason: '${s.runtimeType}');
     }
     expect(find.text('INTERVALS.ICU'), findsOneWidget);
+    // A provider no longer installed that left an activity behind is still listed, and can be forgotten.
+    expect(find.text('NOT FOUND'), findsOneWidget);
+    expect(find.text('FORGET'), findsOneWidget);
   });
 }

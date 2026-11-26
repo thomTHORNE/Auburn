@@ -2,6 +2,7 @@
 // on here; one that is on can be synced, where it says it can, and pulled. Names come from the providers.
 import 'package:flutter/material.dart';
 
+import '../model.dart';
 import '../providers/host.dart';
 import '../ui.dart';
 
@@ -32,7 +33,7 @@ class _ProvidersState extends State<ProvidersScreen> {
           status: _looking ? 'Looking for providers' : '${host.providers.length} found · ${host.states.values.where((s) => s.enabled).length} on',
           children: [
             if (host.problems['_discover'] != null) Para(host.problems['_discover']!, apart: true),
-            for (final p in host.providers) _ProviderCard(p.key, builtIn: p.builtIn),
+            for (final key in host.knownKeys) _ProviderCard(key, builtIn: host.providers.where((p) => p.key == key).firstOrNull?.builtIn ?? false),
             const SizedBox(height: 8),
             Para('A provider installed later appears here the next time this screen opens.'),
           ],
@@ -48,7 +49,9 @@ class _ProviderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = host.descriptors[keyName];
-    final st = host.state(keyName);
+    final st = host.states[keyName] ?? ProviderState();
+    final found = host.isFound(keyName);
+    final activities = store.activities.where((a) => a.sources.any((s) => s.startsWith('$keyName|'))).length;
     final problem = host.problems[keyName];
     final busy = host.pulling == keyName;
     final archived = host.archiveByKind(keyName);
@@ -58,10 +61,10 @@ class _ProviderCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(border: Border.all(color: st.enabled ? lineSecondary : lineSupporting, width: 3)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text((d?.name ?? keyName).toUpperCase(), style: ts(15, spacing: 2)),
+        Text((d?.name ?? st.name ?? keyName).toUpperCase(), style: ts(15, spacing: 2)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          Tag(builtIn ? 'Built in' : 'Installed'),
+          Tag(!found ? 'Not found' : builtIn ? 'Built in' : 'Installed', kind: found ? TagKind.info : TagKind.mark),
           if (d?.version != null) Tag('v${d!.version}'),
           for (final k in d?.kinds ?? const <String>[]) Tag(k, kind: TagKind.value),
         ]),
@@ -78,6 +81,10 @@ class _ProviderCard extends StatelessWidget {
             Expanded(child: KeyButton(busy ? 'Pulling' : 'Pull', onTap: host.pulling != null ? null : () => host.pull(keyName))),
           ],
         ]),
+        if (total.$1 > 0 || activities > 0 || st.cursor != null) ...[
+          const SizedBox(height: 8),
+          KeyButton('Forget', onTap: host.pulling != null ? null : () => _forget(context, d?.name ?? st.name ?? keyName, total.$1, activities)),
+        ],
         if (st.enabled)
           for (final s in d?.settings ?? const []) ...[
             Label(s.label),
@@ -94,6 +101,18 @@ class _ProviderCard extends StatelessWidget {
         ],
       ]),
     );
+  }
+}
+
+extension on _ProviderCard {
+  Future<void> _forget(BuildContext context, String name, int records, int activities) async {
+    final ok = await confirm(context, 'Forget everything from $name?',
+        note: 'Its $records archived records and their files are deleted, and it is taken out of $activities activities. '
+            'An activity only $name gave is removed; one another provider also gave stays. $name is turned off, and a later pull starts from nothing.',
+        yes: 'Forget');
+    if (!ok) return;
+    final (gone, removed) = await host.forget(keyName);
+    if (context.mounted) await confirm(context, 'Forgotten', note: '$gone records deleted, $removed activities removed.', yes: 'OK');
   }
 }
 

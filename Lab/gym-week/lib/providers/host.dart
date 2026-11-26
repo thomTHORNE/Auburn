@@ -14,6 +14,7 @@ import 'installed.dart';
 
 /// What Auburn keeps for one provider. Kept in its own file, outside the export, since it holds secrets.
 class ProviderState {
+  String? name;
   bool enabled = false;
   String? cursor;
   Map<String, String> settings = {};
@@ -21,10 +22,11 @@ class ProviderState {
   DateTime? lastPullAt;
 
   Map<String, dynamic> toJson() => {
-        'enabled': enabled, 'cursor': cursor, 'settings': settings,
+        'name': name, 'enabled': enabled, 'cursor': cursor, 'settings': settings,
         'lastResult': lastResult, 'lastPullAt': lastPullAt?.toIso8601String(),
       };
   static ProviderState fromJson(Map<String, dynamic> j) => ProviderState()
+    ..name = j['name'] as String?
     ..enabled = j['enabled'] == true
     ..cursor = j['cursor'] as String?
     ..settings = Map<String, String>.from(j['settings'] as Map? ?? {})
@@ -84,6 +86,17 @@ bool takeSession(List<Activity> activities, String providerKey, ProviderRecord r
   return true;
 }
 
+/// Takes a provider out of every activity. An activity only it gave is removed; one another provider also gave
+/// keeps its values and loses the provider's name. Returns how many were removed.
+int forgetSource(List<Activity> activities, String providerKey) {
+  final before = activities.length;
+  for (final a in activities) {
+    a.sources.removeWhere((s) => s.startsWith('$providerKey|'));
+  }
+  activities.removeWhere((a) => a.sources.isEmpty);
+  return before - activities.length;
+}
+
 class Host extends ChangeNotifier {
   List<Provider> providers = [];
   final descriptors = <String, ProviderDescriptor>{};
@@ -94,8 +107,8 @@ class Host extends ChangeNotifier {
   String progress = '';
   String? _awaitingReturn;
   late Directory _dir;
-  late File _stateFile;
-  late File _indexFile;
+  File? _stateFile;
+  File? _indexFile;
 
   ProviderState state(String key) => states.putIfAbsent(key, ProviderState.new);
 
@@ -105,20 +118,21 @@ class Host extends ChangeNotifier {
     await _dir.create(recursive: true);
     _stateFile = File('${docs.path}/providers.json');
     _indexFile = File('${_dir.path}/index.json');
-    if (await _stateFile.exists()) {
-      final j = jsonDecode(await _stateFile.readAsString()) as Map<String, dynamic>;
+    final stateFile = _stateFile!, indexFile = _indexFile!;
+    if (await stateFile.exists()) {
+      final j = jsonDecode(await stateFile.readAsString()) as Map<String, dynamic>;
       states = {for (final e in j.entries) e.key: ProviderState.fromJson(Map<String, dynamic>.from(e.value as Map))};
     }
-    if (await _indexFile.exists()) {
-      final j = jsonDecode(await _indexFile.readAsString()) as Map<String, dynamic>;
+    if (await indexFile.exists()) {
+      final j = jsonDecode(await indexFile.readAsString()) as Map<String, dynamic>;
       for (final e in j.entries) {
         archive[e.key] = ArchivedRecord(Map<String, dynamic>.from(e.value as Map));
       }
     }
   }
 
-  void _saveStates() => _stateFile.writeAsStringSync(jsonEncode(states), flush: true);
-  void _saveIndex() => _indexFile.writeAsStringSync(jsonEncode({for (final e in archive.entries) e.key: e.value.json}), flush: true);
+  void _saveStates() => _stateFile?.writeAsStringSync(jsonEncode(states), flush: true);
+  void _saveIndex() => _indexFile?.writeAsStringSync(jsonEncode({for (final e in archive.entries) e.key: e.value.json}), flush: true);
 
   /// Finds every provider, installed or built in, and asks each to describe itself.
   Future<void> refresh() async {
@@ -136,11 +150,51 @@ class Host extends ChangeNotifier {
         if (d.contract != contractVersion) throw StateError('speaks contract ${d.contract}, Auburn speaks $contractVersion');
         descriptors[p.key] = d;
         problems.remove(p.key);
+        state(p.key).name = d.name;
       } on Object catch (e) {
         problems[p.key] = '$e';
       }
     }
+    _saveStates();
     notifyListeners();
+  }
+
+  /// Every provider Auburn knows of: those found now, then those that are gone but left records, activities or
+  /// a cursor behind, so what they gave can still be forgotten.
+  List<String> get knownKeys {
+    final found = [for (final p in providers) p.key];
+    final gone = <String>{
+      ...states.entries.where((e) => e.value.cursor != null || e.value.lastResult != null).map((e) => e.key),
+      ...archive.values.map((r) => r.provider),
+      for (final a in store.activities) ...a.sources.map((s) => s.split('|').first),
+    }..removeAll(found);
+    return [...found, ...gone];
+  }
+
+  bool isFound(String key) => providers.any((p) => p.key == key);
+
+  /// Removes everything a provider gave: its archived records and files, and its part in every activity. It is
+  /// turned off and starts again from nothing; its settings are kept.
+  Future<(int, int)> forget(String key) async {
+    if (pulling != null) return (0, 0);
+    final ids = [for (final e in archive.entries) if (e.value.provider == key) e.key];
+    for (final id in ids) {
+      archive.remove(id);
+    }
+    final dir = Directory('${_dir.path}/${_dirName(key)}');
+    if (await dir.exists()) await dir.delete(recursive: true);
+    final removed = forgetSource(store.activities, key);
+    store.save();
+    final st = state(key)
+      ..enabled = false
+      ..cursor = null
+      ..lastResult = null
+      ..lastPullAt = null;
+    if (!isFound(key) && st.settings.isEmpty) states.remove(key);
+    _saveIndex();
+    _saveStates();
+    notifyListeners();
+    return (ids.length, removed);
   }
 
   void setEnabled(String key, bool on) {
