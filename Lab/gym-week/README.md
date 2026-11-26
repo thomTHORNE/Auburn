@@ -7,8 +7,10 @@ A whole session on the phone, on Training '26's history: start at a gym, pick a 
 - `lib/model.dart` — the records, after `Spec/Data Model.md`, kept in one JSON file on the phone and written on every change.
 - `lib/logic.dart` — rest and its rhythm, progress lines, a goal's reach, alternates, set limits, what a routine offers, a set's starting load and side, and the property filter.
 - `lib/ui.dart` — plain parts from the visual basics: the palette, a 48 px tap area. No tube. Saira and secondary and supporting text at 70% are a trial for the prototype only.
-- `lib/screens/` — home, workouts and sets, exercises, routines, goals, rest, gyms, and export and import.
+- `lib/screens/` — home, workouts and sets, exercises, routines, goals, rest, gyms, cardio, providers, and export and import.
+- `lib/providers/` — the provider host, for the spike "Providers, starting with the watch": the contract (`contract.dart`, described in [PROVIDERS.md](PROVIDERS.md)), installed providers through the Android bridge (`installed.dart`, `android/…/MainActivity.kt`), the built-in list (`builtin.dart`) and intervals.icu with its FIT reader (`builtin/`), and the host that archives and makes activities (`host.dart`).
 - `tool/convert_notion.py` — turns the Notion export into `assets/history.json`.
+- `test/providers_test.dart` — checks which sessions become activities, one workout from two providers made one, the FIT reader passing over what it does not know, and the providers and cardio screens laying out.
 - `test/logic_test.dart` — checks rest's rhythm, a goal's reach and undo, a target on both sides, alternates, set limits, a routine's offer, the move from 0.3 records, that a chart's point can be read, and that every screen lays out.
 
 ## The history
@@ -52,6 +54,16 @@ Put `lab.keystore` at `android/app/lab.keystore` first. It is not committed. Bui
 - A goal's explanation becomes its answer to "Why this goal?", and its other exercises become its alternates.
 - An exercise you mark unilateral keeps its past sets with no side.
 
+## Providers
+
+**Cardio** on home lists the runs, treadmill sessions and hikes the providers gave, and leads to **Providers**: every provider found, installed beside the app or built in. Each starts off.
+
+- **WatchSync**, installed from the SuuntoSync repo, appears with **Sync**: it opens WatchSync's screen. Disable the Suunto app, sync the watch there, tap **Back to Auburn**, and the app pulls what was synced.
+- **intervals.icu** is built in. Enter the athlete id and API key; the key stays on the phone and is left out of exports. **Pull** takes every activity's original FIT file, a few to a page, from the oldest.
+- **Provider demo**, from `Lab/provider-demo/`, installed afterwards, shows the app taking a provider it was not built with.
+
+Everything a provider serves is archived under the app's documents, file for file, whether the app reads it or not. The archive is not part of an export.
+
 ## Keeping the data
 
 **Export data** on home writes every record to one file, `auburn-<date>.json`, wherever you choose. **Import data** replaces everything on the phone with such a file. Export before installing a build signed with another key, and import after.
@@ -68,7 +80,7 @@ Every friction, with the moment it happened. Most of all:
 ## Shortcuts, and where it leaves the spec
 
 - Plain screens: only screens 00 and 01 are agreed, so every layout and word here is a stand-in.
-- No tube, sound, figure, splits, settings, or cardio. A goal's target sits on an exercise only, so a cardio goal's alternates are not needed.
+- No tube, sound, figure, splits, or settings. Cardio is a plain list, with no rest, goals or progress of its own yet. A goal's target sits on an exercise only, so a cardio goal's alternates are not needed.
 - A reach prompt appears on home; home is a list, not screen 01's widgets and sheet.
 - An exercise's load kind can be changed after it has sets, since the import guesses it from the name.
 - Loads are corrected in 2.5 kg steps on plates, without the plate keys.

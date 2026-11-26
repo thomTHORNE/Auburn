@@ -1,6 +1,7 @@
 // The records, after Spec/Data Model.md, and the store that keeps them in one JSON file.
 // Shortcuts: commits and sets live inside their workout, a routine's items inside the routine,
-// a goal's target inside the goal. Activities, splits and settings are left out.
+// a goal's target inside the goal. Splits and settings are left out. Activities arrive from providers
+// (lib/providers/), each naming every provider record it was made from.
 import 'dart:convert';
 import 'dart:io';
 
@@ -403,6 +404,34 @@ class Workout {
       );
 }
 
+enum ActivityKind { run, treadmill, hike }
+
+/// A run, treadmill session, or hike, made from a provider's session. Its sources are `<provider>|<record id>`:
+/// one per provider that served the same workout.
+class Activity {
+  Activity({String? id, required this.kind, required this.startedAt, required this.durationS, required this.distanceKm, this.averageHeartRate, this.device, List<String>? sources})
+      : id = id ?? newId(),
+        sources = sources ?? [];
+  final String id;
+  final ActivityKind kind;
+  final DateTime startedAt;
+  final double durationS; // timer time
+  final double distanceKm;
+  final int? averageHeartRate;
+  final String? device;
+  final List<String> sources;
+
+  Map<String, dynamic> toJson() => {
+        'id': id, 'kind': kind.name, 'startedAt': startedAt.toIso8601String(), 'durationS': durationS,
+        'distanceKm': distanceKm, 'averageHeartRate': averageHeartRate, 'device': device, 'sources': sources,
+      };
+  static Activity fromJson(Map<String, dynamic> j) => Activity(
+        id: j['id'], kind: _byName(ActivityKind.values, j['kind'])!, startedAt: DateTime.parse(j['startedAt']),
+        durationS: (j['durationS'] as num).toDouble(), distanceKm: (j['distanceKm'] as num).toDouble(),
+        averageHeartRate: j['averageHeartRate'], device: j['device'], sources: _strings(j['sources']),
+      );
+}
+
 /// Rest steps set by hand for one muscle group. Absent: its steps follow its rhythm.
 class RestSteps {
   RestSteps({required this.group, required this.maybeFrom, required this.shouldFrom, required this.overdueFrom});
@@ -425,6 +454,7 @@ class Store extends ChangeNotifier {
   List<RestSteps> restSteps = [];
   List<Property> properties = [];
   List<PropertyValue> propertyValues = [];
+  List<Activity> activities = [];
   File? _file;
 
   Exercise? exercise(String? id) => exercises.where((e) => e.id == id).firstOrNull;
@@ -457,6 +487,7 @@ class Store extends ChangeNotifier {
     restSteps = [for (final x in j['restSteps'] ?? []) RestSteps.fromJson(x)];
     properties = [for (final x in j['properties'] ?? []) Property.fromJson(x)];
     propertyValues = [for (final x in j['propertyValues'] ?? []) PropertyValue.fromJson(x)];
+    activities = [for (final x in j['activities'] ?? []) Activity.fromJson(x)];
     migrate();
   }
 
@@ -479,7 +510,7 @@ class Store extends ChangeNotifier {
   Map<String, dynamic> toJson() => {
         'gyms': gyms, 'exercises': exercises, 'goals': goals, 'routineGroups': routineGroups,
         'routines': routines, 'workouts': workouts, 'restSteps': restSteps,
-        'properties': properties, 'propertyValues': propertyValues,
+        'properties': properties, 'propertyValues': propertyValues, 'activities': activities,
       };
 
   /// Every change goes through here: it is written to the phone at once, so nothing logged is lost.

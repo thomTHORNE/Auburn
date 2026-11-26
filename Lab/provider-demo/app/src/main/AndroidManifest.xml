@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:allowBackup="false"
+        android:label="Provider demo"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Declares Auburn's provider contract, so Auburn finds this app with no new build of its own. -->
+        <provider
+            android:name=".DemoProvider"
+            android:authorities="app.auburn.providerdemo"
+            android:exported="true"
+            android:label="Provider demo"
+            android:readPermission="app.auburn.permission.READ_PROVIDERS"
+            tools:ignore="ExportedContentProvider">
+            <intent-filter>
+                <action android:name="app.auburn.provider.DATA" />
+            </intent-filter>
+        </provider>
+    </application>
+</manifest>

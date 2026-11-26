@@ -1,4 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Auburn's provider contract: the permission every provider guards its data with. Signature level, so only
+         Auburn holds it, and Android asks nothing; each provider stays off until it is turned on in Auburn. -->
+    <permission
+        android:name="app.auburn.permission.READ_PROVIDERS"
+        android:label="Read what Auburn's data providers serve"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="app.auburn.permission.READ_PROVIDERS" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Auburn Lab"
         android:name="${applicationName}"
@@ -37,6 +45,13 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Every app that declares itself an Auburn provider, and its sync screen. -->
+        <intent>
+            <action android:name="app.auburn.provider.DATA"/>
+        </intent>
+        <intent>
+            <action android:name="app.auburn.provider.SYNC"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

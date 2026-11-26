@@ -192,7 +192,7 @@ Stakes: its answers settle Research/Suunto's open questions before cardio is spe
 
 ## Providers, starting with the watch
 
-Spike · draft
+Spike · running
 
 Question: can Auburn take everything WatchSync syncs from the Suunto watch through a provider contract it owns — WatchSync serving it as a separate app — with no watch, Bluetooth, or Suunto code in Auburn, and can other providers plug in, whether installed beside it or built into it, without Auburn's own code changing?
 Pass: on the Fold, after a WatchSync sync, gym-week lists a run, a treadmill session, and a hike with kind, start, duration, distance, and average heart rate matching the watch's own summary; every other record WatchSync synced is in gym-week's archive, byte for byte; a second pull brings nothing twice; a provider installed afterwards appears and delivers without a new gym-week build; intervals.icu, built in as a provider, delivers the same run once, not twice; and gym-week's source names no provider outside its provider list.
@@ -202,6 +202,7 @@ Feeds: Research/Suunto, Spec/Architecture, Spec/Integrations.
 Code: Lab/gym-week/ (host, and the intervals.icu provider); WatchSync's provider module in the SuuntoSync repo; Lab/provider-demo/ (a provider installed beside it).
 Shortcuts: on demand only — gym-week opens WatchSync's sync and pulls on return; kinds other than sessions archived raw and not shown; the intervals.icu key kept as "Cardio beside the gym" keeps it; any storage.
 Stakes: if discovery or transfer between apps fails, providers become compiled-in only, and the watch's engine has to enter Auburn's build.
+Notes: built 2026-11-26, not yet run on the phone. The contract is in Lab/gym-week/PROVIDERS.md. Tests pass on the JVM for WatchSync's records, and in Flutter for which sessions become activities, one workout from two providers made one, and a FIT reader that passes over what it does not know; the trip between the apps is untested until the Fold. Two guesses wait on the run: that Suunto's Adventure mode (96) is a hike, and that SML's Duration includes pauses. A third: that the FIT serial intervals.icu serves equals the watch's own serial; if not, the same run shows twice.
 
 ---
 
