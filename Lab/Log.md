@@ -187,3 +187,18 @@ Feeds: Research/Suunto.
 Code: Lab/gym-week/, beside the gym.
 Shortcuts: intervals.icu's activity list in place of the FIT file; the key kept in the prototype's data file and left out of exports; activities fetched on opening and on request, never in the background.
 Stakes: its answers settle Research/Suunto's open questions before cardio is specified.
+
+---
+
+## Providers, starting with the watch
+
+Spike · draft
+
+Question: can Auburn take runs, treadmill sessions, and hikes from the Suunto watch through a provider contract it owns — WatchSync serving them as a separate app — with no watch, Bluetooth, or Suunto code in Auburn, and can a second provider plug in without Auburn's code changing?
+Pass: on the Fold, after a WatchSync sync, gym-week lists one of each kind with kind, start, duration, distance, and average heart rate matching the watch's own summary; a second pull brings nothing twice; a second provider installed afterwards appears and delivers without a new gym-week build; and gym-week's source names no provider.
+Timebox: two days.
+Needs: WatchSync built with Suunto's engine; the Suunto app disabled during the sync; builds of gym-week, WatchSync and the second provider on the Fold.
+Feeds: Research/Suunto, Spec/Architecture, Spec/Integrations.
+Code: Lab/gym-week/ (host); WatchSync's provider module in the SuuntoSync repo; Lab/provider-demo/ (the second provider).
+Shortcuts: on demand only — gym-week opens WatchSync's sync and pulls on return; kinds other than sessions passed through raw; any storage.
+Stakes: if discovery or transfer between apps fails, providers become compiled-in only, and the watch's engine has to enter Auburn's build.
