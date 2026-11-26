@@ -194,11 +194,39 @@ Stakes: its answers settle Research/Suunto's open questions before cardio is spe
 
 Spike · draft
 
-Question: can Auburn take runs, treadmill sessions, and hikes from the Suunto watch through a provider contract it owns — WatchSync serving them as a separate app — with no watch, Bluetooth, or Suunto code in Auburn, and can a second provider plug in without Auburn's code changing?
-Pass: on the Fold, after a WatchSync sync, gym-week lists one of each kind with kind, start, duration, distance, and average heart rate matching the watch's own summary; a second pull brings nothing twice; a second provider installed afterwards appears and delivers without a new gym-week build; and gym-week's source names no provider.
+Question: can Auburn take everything WatchSync syncs from the Suunto watch through a provider contract it owns — WatchSync serving it as a separate app — with no watch, Bluetooth, or Suunto code in Auburn, and can other providers plug in, whether installed beside it or built into it, without Auburn's own code changing?
+Pass: on the Fold, after a WatchSync sync, gym-week lists a run, a treadmill session, and a hike with kind, start, duration, distance, and average heart rate matching the watch's own summary; every other record WatchSync synced is in gym-week's archive, byte for byte; a second pull brings nothing twice; a provider installed afterwards appears and delivers without a new gym-week build; intervals.icu, built in as a provider, delivers the same run once, not twice; and gym-week's source names no provider outside its provider list.
 Timebox: two days.
 Needs: WatchSync built with Suunto's engine; the Suunto app disabled during the sync; builds of gym-week, WatchSync and the second provider on the Fold.
 Feeds: Research/Suunto, Spec/Architecture, Spec/Integrations.
-Code: Lab/gym-week/ (host); WatchSync's provider module in the SuuntoSync repo; Lab/provider-demo/ (the second provider).
-Shortcuts: on demand only — gym-week opens WatchSync's sync and pulls on return; kinds other than sessions passed through raw; any storage.
+Code: Lab/gym-week/ (host, and the intervals.icu provider); WatchSync's provider module in the SuuntoSync repo; Lab/provider-demo/ (a provider installed beside it).
+Shortcuts: on demand only — gym-week opens WatchSync's sync and pulls on return; kinds other than sessions archived raw and not shown; the intervals.icu key kept as "Cardio beside the gym" keeps it; any storage.
 Stakes: if discovery or transfer between apps fails, providers become compiled-in only, and the watch's engine has to enter Auburn's build.
+
+---
+
+## What Suunto's account export holds
+
+Probe · draft
+
+Question: what does the Suunto app's account export carry — how many workouts against the app's own count, in which formats, from how far back, and does it hold daily activity, sleep, or recovery — and do its FIT files parse with distance, duration, and heart rate?
+Pass: the export's contents are listed by folder and format; every workout in the app is matched to a file or listed as missing; one run, one treadmill session, and one hike parse with those fields.
+Timebox: two hours once the export arrives.
+Needs: an export requested in the Suunto app; the zip copied to the phone.
+Feeds: Research/Suunto.
+Code: Lab/suunto-export/.
+Stakes: if the export is incomplete or unreadable, history before the first WatchSync sync comes from intervals.icu's backfill, or not at all.
+
+---
+
+## WatchSync beside the Suunto app
+
+Probe · draft
+
+Question: which way of silencing the Suunto app for the length of a sync, done on the phone alone, lets WatchSync sync the watch and leaves the Suunto app whole — revoking its Nearby devices permission, suspending it, or disabling it through Shizuku?
+Pass: for one way, WatchSync completes a full sync with no timeouts; afterwards the Suunto app reconnects without re-pairing, its next workout reaches Suunto's cloud and intervals.icu, and the watch's phone notifications resume; a sync cut halfway leaves the Suunto app restored.
+Timebox: half a day.
+Needs: the Suunto app installed and paired; WatchSync with Suunto's engine; Shizuku paired through wireless debugging, for the third way.
+Feeds: Research/Suunto.
+Code: WatchSync, in the SuuntoSync repo: a silencing step around its sync.
+Stakes: if no way passes, every sync means disabling the Suunto app from a computer, and WatchSync runs only when one is at hand.
