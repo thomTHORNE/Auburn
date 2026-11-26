@@ -36,13 +36,26 @@ Kinds named so far: `session`, `daily`, `sleep`, `recovery`, `device`, `settings
 
 Every field but `sport` and `subSport` may be absent. Unknown fields are kept.
 
+### A daily record's summary
+
+`{"slots": [{at, localDate, steps}]}`: one slot per period the device recorded, `at` its UTC start, `localDate` the
+day it fell on in the device's own time, `steps` the steps in it. Auburn adds steps up by `localDate`, and counts a
+slot served twice, for the same device and `at`, once.
+
+### Summaries learned later
+
+A provider's descriptor carries `summaryVersion`, 1 if absent. When it rises, Auburn asks that provider for
+everything again from no cursor. The provider serves again every record whose summary changed, with the same
+revision when its files have not changed; Auburn takes the new summary and copies no file. This is how records
+served before a kind was understood gain what is learned later.
+
 ## Asking for what is new
 
 `changes(cursor)` returns `{records, cursor, more}`: the records changed since the cursor, oldest change first. The
 cursor is the provider's own and opaque to Auburn; Auburn stores it per provider and starts with none. `more` says
 another page is waiting. Nothing is ever withdrawn: a record no longer at the provider stays in Auburn's archive.
 
-`describe()` returns `{contract, id, name, version, kinds, sync}`. `sync` says the provider has a screen that fetches
+`describe()` returns `{contract, id, name, version, kinds, sync, summaryVersion}`. `sync` says the provider has a screen that fetches
 new data.
 
 ## An installed provider (Android)

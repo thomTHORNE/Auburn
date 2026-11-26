@@ -15,6 +15,7 @@ import 'installed.dart';
 /// What Auburn keeps for one provider. Kept in its own file, outside the export, since it holds secrets.
 class ProviderState {
   String? name;
+  int? summaryVersion;
   bool enabled = false;
   String? cursor;
   Map<String, String> settings = {};
@@ -22,11 +23,12 @@ class ProviderState {
   DateTime? lastPullAt;
 
   Map<String, dynamic> toJson() => {
-        'name': name, 'enabled': enabled, 'cursor': cursor, 'settings': settings,
+        'name': name, 'summaryVersion': summaryVersion, 'enabled': enabled, 'cursor': cursor, 'settings': settings,
         'lastResult': lastResult, 'lastPullAt': lastPullAt?.toIso8601String(),
       };
   static ProviderState fromJson(Map<String, dynamic> j) => ProviderState()
     ..name = j['name'] as String?
+    ..summaryVersion = (j['summaryVersion'] as num?)?.toInt()
     ..enabled = j['enabled'] == true
     ..cursor = j['cursor'] as String?
     ..settings = Map<String, String>.from(j['settings'] as Map? ?? {})
@@ -150,7 +152,14 @@ class Host extends ChangeNotifier {
         if (d.contract != contractVersion) throw StateError('speaks contract ${d.contract}, Auburn speaks $contractVersion');
         descriptors[p.key] = d;
         problems.remove(p.key);
-        state(p.key).name = d.name;
+        final st = state(p.key)..name = d.name;
+        // A provider that summarises more than when it was last pulled is asked for everything again, so what it
+        // gave before gains the new summaries; files already archived are not copied again.
+        if (d.summaryVersion > (st.summaryVersion ?? 1) && st.cursor != null) {
+          st.cursor = null;
+          st.lastResult = 'Summarises more now: the next pull asks for everything again';
+        }
+        st.summaryVersion = d.summaryVersion;
       } on Object catch (e) {
         problems[p.key] = '$e';
       }
@@ -233,7 +242,7 @@ class Host extends ChangeNotifier {
     pulling = key;
     progress = 'Asking for what is new';
     notifyListeners();
-    var records = 0, newRecords = 0, files = 0, bytes = 0, mismatched = 0, activities = 0;
+    var records = 0, newRecords = 0, updated = 0, files = 0, bytes = 0, mismatched = 0, activities = 0;
     final kinds = <String, int>{};
     try {
       while (true) {
@@ -272,6 +281,11 @@ class Host extends ChangeNotifier {
               'archivedAt': DateTime.now().toIso8601String(),
             });
             newRecords++;
+          } else if (jsonEncode(known.json['summary']) != jsonEncode(r.json['summary'])) {
+            // The same files with a new summary: the summary is taken, the files stay as they are.
+            known.json['summary'] = r.json['summary'];
+            await File('${_dir.path}/${known.json['dir']}/record.json').writeAsString(jsonEncode(r.json), flush: true);
+            updated++;
           }
           if (r.kind == 'session' && takeSession(store.activities, key, r)) activities++;
         }
@@ -287,6 +301,7 @@ class Host extends ChangeNotifier {
       st.lastResult = records == 0
           ? 'Nothing new'
           : '$records records ($kindList) · $newRecords archived, $files files, ${bytes ~/ 1024} KB'
+              '${updated == 0 ? '' : ', $updated given new summaries'}'
               '${mismatched == 0 ? ', every file matched' : ', $mismatched FILES DID NOT MATCH'} · $activities new activities';
     } on Object catch (e) {
       st.lastResult = 'Stopped after $records records: $e';
@@ -298,6 +313,24 @@ class Host extends ChangeNotifier {
       _saveStates();
       notifyListeners();
     }
+  }
+
+  /// Steps per day, on the recording device's own date, from every daily record's slots. A slot served twice
+  /// (by two pages or two providers, for the same device and start) counts once.
+  Map<String, int> stepsByDay() {
+    final seen = <String>{};
+    final out = <String, int>{};
+    for (final r in archive.values) {
+      if (r.kind != 'daily') continue;
+      final slots = (r.json['summary'] as Map?)?['slots'] as List?;
+      for (final s in slots ?? const []) {
+        final m = s as Map;
+        if (!seen.add('${r.json['device']}|${m['at']}')) continue;
+        final day = '${m['localDate']}';
+        out[day] = (out[day] ?? 0) + ((m['steps'] as num?)?.toInt() ?? 0);
+      }
+    }
+    return out;
   }
 
   /// The archive, kind by kind, for one provider or all.

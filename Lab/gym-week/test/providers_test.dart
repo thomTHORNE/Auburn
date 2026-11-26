@@ -8,6 +8,7 @@ import 'package:auburn_gym_week/providers/contract.dart';
 import 'package:auburn_gym_week/providers/host.dart';
 import 'package:auburn_gym_week/screens/cardio.dart';
 import 'package:auburn_gym_week/screens/providers.dart';
+import 'package:auburn_gym_week/screens/steps.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,6 +88,19 @@ void main() {
     expect(activities.single.sources, ['app.watchsync|2445C0000677/logbook/1']);
   });
 
+  test('steps add up per day on the watch\'s own date, and a slot served twice counts once', () {
+    Map<String, dynamic> page(String id, List<List<Object>> slots) => {
+          'provider': 'app.watchsync', 'id': id, 'kind': 'daily', 'device': 'suunto:2445C0000677',
+          'summary': {'slots': [for (final s in slots) {'at': s[0], 'localDate': s[1], 'steps': s[2]}]},
+        };
+    host.archive
+      ..clear()
+      ..['a'] = ArchivedRecord(page('p1', [['2026-11-20T21:50:00Z', '2026-11-20', 120], ['2026-11-20T22:00:00Z', '2026-11-21', 35]]))
+      ..['b'] = ArchivedRecord(page('p2', [['2026-11-20T22:00:00Z', '2026-11-21', 35], ['2026-11-21T10:00:00Z', '2026-11-21', 900]]));
+    expect(host.stepsByDay(), {'2026-11-20': 120, '2026-11-21': 935});
+    host.archive.clear();
+  });
+
   test('the FIT reader passes over messages and fields it does not know', () {
     final f = readFit(fitFile());
     expect(f.manufacturer, 23);
@@ -101,7 +115,7 @@ void main() {
   testWidgets('the providers and cardio screens lay out', (tester) async {
     store.activities = [Activity(kind: ActivityKind.hike, startedAt: DateTime.utc(2026, 11, 20, 5), durationS: 9420, distanceKm: 12.3, averageHeartRate: 121, device: 'suunto:2445C0000677', sources: ['app.watchsync|a'])];
     await tester.binding.setSurfaceSize(const Size(360, 740));
-    for (final s in const <Widget>[CardioScreen(), ProvidersScreen()]) {
+    for (final s in const <Widget>[CardioScreen(), StepsScreen(), ProvidersScreen()]) {
       await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: s));
       await tester.pumpAndSettle();
       expect(tester.takeException(), null, reason: '${s.runtimeType}');

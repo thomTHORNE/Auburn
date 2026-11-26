@@ -13,13 +13,16 @@ class ProviderSetting {
 }
 
 class ProviderDescriptor {
-  ProviderDescriptor({required this.contract, required this.id, required this.name, this.version, this.kinds = const [], this.canSync = false, this.settings = const []});
+  ProviderDescriptor({required this.contract, required this.id, required this.name, this.version, this.kinds = const [], this.canSync = false, this.settings = const [], this.summaryVersion = 1});
   final int contract;
   final String id;
   final String name;
   final String? version;
   final List<String> kinds;
   final bool canSync;
+
+  /// Rises whenever the provider learns to summarise more; Auburn then asks it for everything again.
+  final int summaryVersion;
   final List<ProviderSetting> settings;
 
   static ProviderDescriptor fromJson(Map<String, dynamic> j) => ProviderDescriptor(
@@ -29,6 +32,7 @@ class ProviderDescriptor {
         version: j['version'] as String?,
         kinds: [...?(j['kinds'] as List?)?.map((k) => '$k')],
         canSync: j['sync'] == true,
+        summaryVersion: (j['summaryVersion'] as num?)?.toInt() ?? 1,
       );
 }
 
