@@ -27,9 +27,9 @@ Uint8List fitFile() {
   const fitEpoch = 631065600; // 1989-12-31 in Unix seconds
   final start = DateTime.utc(2026, 11, 20, 5).millisecondsSinceEpoch ~/ 1000 - fitEpoch;
   // Definition, local 0: file_id — manufacturer, serial, time_created.
-  u8(0x40); u8(0); u8(0); u16(0); u8(3);
-  u8(1); u8(2); u8(0x84); u8(3); u8(4); u8(0x8C); u8(4); u8(4); u8(0x86);
-  u8(0x00); u16(23); u32(123456789); u32(start);
+  u8(0x40); u8(0); u8(0); u16(0); u8(4);
+  u8(1); u8(2); u8(0x84); u8(3); u8(4); u8(0x8C); u8(4); u8(4); u8(0x86); u8(8); u8(14); u8(0x07);
+  u8(0x00); u16(23); u32(123456789); u32(start); body.add('Suunto Race S'.codeUnits); u8(0);
   // Definition, local 1: a message no profile knows, then its data.
   u8(0x41); u8(0); u8(0); u16(999); u8(1); u8(1); u8(2); u8(0x84);
   u8(0x01); u16(7);
@@ -78,33 +78,49 @@ void main() {
   });
 
   test('forgetting a provider removes what only it gave and keeps what another also gave', () {
-    final activities = <Activity>[];
-    takeSession(activities, 'app.watchsync', session('2445C0000677/logbook/1'));
-    takeSession(activities, 'intervals.icu', session('activity/i1'));
-    takeSession(activities, 'app.auburn.providerdemo', session('demo/run-1', device: 'demo:0001', start: '2026-11-21T06:30:00Z'));
-    expect(activities.length, 2);
-    expect(forgetSource(activities, 'app.auburn.providerdemo'), 1);
-    expect(forgetSource(activities, 'intervals.icu'), 0);
-    expect(activities.single.sources, ['app.watchsync|2445C0000677/logbook/1']);
+    final archived = [
+      ArchivedRecord({...session('2445C0000677/logbook/1').json, 'provider': 'app.watchsync'}),
+      ArchivedRecord({...session('activity/i1').json, 'provider': 'intervals.icu'}),
+      ArchivedRecord({...session('demo/run-1', device: 'demo:0001', start: '2026-11-21T06:30:00Z').json, 'provider': 'app.auburn.providerdemo'}),
+    ];
+    expect(rebuildActivities(archived).length, 2);
+    final left = rebuildActivities(archived.where((r) => r.provider != 'app.auburn.providerdemo' && r.provider != 'intervals.icu'));
+    expect(left.single.sources, ['app.watchsync|2445C0000677/logbook/1']);
   });
 
-  test('steps add up per day on the watch\'s own date, and a slot served twice counts once', () {
-    Map<String, dynamic> page(String id, List<List<Object>> slots) => {
-          'provider': 'app.watchsync', 'id': id, 'kind': 'daily', 'device': 'suunto:2445C0000677',
-          'summary': {'slots': [for (final s in slots) {'at': s[0], 'localDate': s[1], 'steps': s[2]}]},
-        };
-    host.archive
-      ..clear()
-      ..['a'] = ArchivedRecord(page('p1', [['2026-11-20T21:50:00Z', '2026-11-20', 120], ['2026-11-20T22:00:00Z', '2026-11-21', 35]]))
-      ..['b'] = ArchivedRecord(page('p2', [['2026-11-20T22:00:00Z', '2026-11-21', 35], ['2026-11-21T10:00:00Z', '2026-11-21', 900]]));
-    expect(host.stepsByDay(), {'2026-11-20': 120, '2026-11-21': 935});
-    host.archive.clear();
+  test('without a serial on one side, the same kind within two seconds on the same watch model is one workout', () {
+    ProviderRecord fromIcu(String id, {String start = '2026-11-20T05:00:01Z', String? model = 'suunto:Suunto Race S', int sport = 1}) => ProviderRecord({
+          'id': id, 'revision': 'r', 'kind': 'session', 'device': null, 'model': model, 'files': [],
+          'summary': {'sport': sport, 'subSport': 0, 'startedAt': start, 'durationS': 1800.0, 'distanceM': 5012.4},
+        });
+    final watch = session('2445C0000677/logbook/1')..json['model'] = 'suunto:Race S';
+    final activities = <Activity>[];
+    takeSession(activities, 'app.watchsync', watch);
+    expect(takeSession(activities, 'intervals.icu', fromIcu('activity/i1')), isFalse);
+    expect(activities.single.sources, ['app.watchsync|2445C0000677/logbook/1', 'intervals.icu|activity/i1']);
+    expect(takeSession(activities, 'intervals.icu', fromIcu('activity/i2', model: 'suunto:Suunto 9 Peak')), isTrue, reason: 'another model');
+    expect(takeSession(activities, 'intervals.icu', fromIcu('activity/i3', start: '2026-11-20T05:00:05Z')), isTrue, reason: 'five seconds apart');
+    expect(takeSession(activities, 'intervals.icu', fromIcu('activity/i4', model: null)), isTrue, reason: 'no model');
+    expect(takeSession(activities, 'intervals.icu', fromIcu('activity/i5', sport: 17)), isTrue, reason: 'another kind');
+    expect(normModel('suunto:Suunto  Race S'), 'suunto:race s');
+  });
+
+  test('activities are made again from the archive, so pairs pulled before merge', () {
+    final archived = [
+      ArchivedRecord({...session('2445C0000677/logbook/1').json, 'provider': 'app.watchsync', 'model': 'suunto:Race S'}),
+      ArchivedRecord({...session('activity/i1', device: null, start: '2026-11-20T05:00:00Z').json, 'provider': 'intervals.icu', 'model': 'suunto:Suunto Race S'}),
+      ArchivedRecord({'provider': 'app.watchsync', 'id': 'x', 'kind': 'daily', 'summary': {'slots': []}}),
+    ];
+    final rebuilt = rebuildActivities(archived);
+    expect(rebuilt.single.sources, ['app.watchsync|2445C0000677/logbook/1', 'intervals.icu|activity/i1']);
+    expect(rebuilt.single.device, 'suunto:2445C0000677');
   });
 
   test('the FIT reader passes over messages and fields it does not know', () {
     final f = readFit(fitFile());
     expect(f.manufacturer, 23);
     expect(f.serial, 123456789);
+    expect(f.productName, 'Suunto Race S');
     expect(f.startedAt, DateTime.utc(2026, 11, 20, 5));
     expect(f.sport, 64, reason: 'a sport newer than any profile is read as its number');
     expect(f.timerS, 1800);

@@ -14,7 +14,8 @@ A provider serves records. Every record has the same envelope:
 | `revision` | Changes whenever the record's content changes. A new revision replaces the old one. |
 | `kind` | What it is. Auburn archives every kind, read or not. |
 | `at` | When it happened, ISO 8601 in UTC, or null. |
-| `device` | The recording device as `<maker>:<serial>`, or null. With `summary.startedAt` it says which records are one workout. |
+| `device` | The recording device as `<maker>:<serial>`, or null. |
+| `model` | The recording device's model as `<maker>:<model>`, or null. A maker's name at the front of the model is ignored, so `suunto:Race S` and `suunto:Suunto Race S` are one model. |
 | `files` | The record's raw files, each `{name, type, size, sha256}`. They travel untouched. |
 | `summary` | Typed fields, for the kinds Auburn reads. Null otherwise. |
 
@@ -81,6 +82,8 @@ It may name settings (`ProviderSetting`), which Auburn asks the user for and kee
 
 - **Archive.** Every record, every revision, every file, under `archive/` in the app's documents, each file checked
   against its `sha256` and `size`. `archive/index.json` lists them.
-- **Activities.** A session whose FIT sport is a run, a treadmill session or a hike becomes an activity. A session
-  from the same `device` starting within two seconds of an existing activity is the same workout: the activity gains
-  the provider as a source.
+- **Activities.** A session whose FIT sport is a run, a treadmill session or a hike becomes an activity. A session of
+  the same kind starting within two seconds of an existing activity, from the same device, is the same workout: the
+  activity gains the provider as a source. Where both name a `device`, the devices decide; where either names none,
+  the `model`s must match. Activities are made again from the archive after every pull and every forget, so a rule
+  or a field learned later reaches everything pulled before.

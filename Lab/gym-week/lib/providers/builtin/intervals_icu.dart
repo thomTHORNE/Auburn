@@ -43,6 +43,7 @@ class IntervalsIcuProvider implements Provider {
         id: key,
         name: 'intervals.icu',
         kinds: const ['session'],
+        summaryVersion: 2, // 2: every session names its watch model
         settings: const [ProviderSetting('athlete', 'Athlete id'), ProviderSetting('apiKey', 'API key', secret: true)],
       );
 
@@ -112,6 +113,7 @@ class IntervalsIcuProvider implements Provider {
       final files = <Map<String, dynamic>>[];
       Map<String, dynamic>? summary;
       String? device;
+      String? model;
       if (bytes != null) {
         final f = File('${dir.path}/$id.fit');
         await f.writeAsBytes(bytes, flush: true);
@@ -120,6 +122,8 @@ class IntervalsIcuProvider implements Provider {
         try {
           final fit = readFit(bytes);
           device = _device(fit);
+          final name = fit.productName ?? (fit.product == null ? null : '${fit.product}');
+          if (name != null) model = fit.manufacturer == 23 ? 'suunto:$name' : 'fit:${fit.manufacturer ?? '?'}:$name';
           summary = {
             'sport': fit.sport ?? 0,
             'subSport': fit.subSport ?? 0,
@@ -144,6 +148,7 @@ class IntervalsIcuProvider implements Provider {
         'kind': 'session',
         'at': summary?['startedAt'] ?? a['start_date'],
         'device': device,
+        'model': model,
         'files': files,
         'summary': summary,
       }));

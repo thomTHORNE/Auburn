@@ -6,6 +6,7 @@ import 'dart:typed_data';
 class FitSummary {
   int? manufacturer;
   int? product;
+  String? productName;
   int? serial;
   DateTime? created;
   int? sport;
@@ -92,7 +93,12 @@ FitSummary readFit(Uint8List b) {
     if (def == null) throw const FormatException('Data before its definition');
     final read = def.global == 0 || (def.global == 18 && !sessionSeen);
     for (final (num, size, _) in def.fields) {
-      if (read) {
+      if (read && def.global == 0 && num == 8) {
+        // product_name, a string: up to its first NUL.
+        final bytes = b.sublist(p, p + size);
+        final n = bytes.indexOf(0);
+        out.productName = String.fromCharCodes(n < 0 ? bytes : bytes.sublist(0, n)).trim();
+      } else if (read) {
         final v = uint(p, size, def.bigEndian);
         if (def.global == 0) _fileId(out, num, v, size);
         if (def.global == 18) _session(out, num, v, size);

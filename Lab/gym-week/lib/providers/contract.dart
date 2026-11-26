@@ -58,6 +58,7 @@ class ProviderRecord {
   String get kind => '${json['kind'] ?? 'other'}';
   DateTime? get at => DateTime.tryParse('${json['at'] ?? ''}');
   String? get device => json['device'] as String?;
+  String? get model => json['model'] as String?;
   List<RecordFile> get files => [for (final f in (json['files'] as List? ?? [])) RecordFile.fromJson(Map<String, dynamic>.from(f as Map))];
   Map<String, dynamic>? get summary => json['summary'] is Map ? Map<String, dynamic>.from(json['summary'] as Map) : null;
 }

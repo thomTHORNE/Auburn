@@ -409,7 +409,7 @@ enum ActivityKind { run, treadmill, hike }
 /// A run, treadmill session, or hike, made from a provider's session. Its sources are `<provider>|<record id>`:
 /// one per provider that served the same workout.
 class Activity {
-  Activity({String? id, required this.kind, required this.startedAt, required this.durationS, required this.distanceKm, this.averageHeartRate, this.device, List<String>? sources})
+  Activity({String? id, required this.kind, required this.startedAt, required this.durationS, required this.distanceKm, this.averageHeartRate, this.device, this.model, List<String>? sources})
       : id = id ?? newId(),
         sources = sources ?? [];
   final String id;
@@ -418,17 +418,18 @@ class Activity {
   final double durationS; // timer time
   final double distanceKm;
   final int? averageHeartRate;
-  final String? device;
+  String? device; // `<maker>:<serial>`, when a provider names it
+  String? model; // `<maker>:<model>`, when a provider names it
   final List<String> sources;
 
   Map<String, dynamic> toJson() => {
         'id': id, 'kind': kind.name, 'startedAt': startedAt.toIso8601String(), 'durationS': durationS,
-        'distanceKm': distanceKm, 'averageHeartRate': averageHeartRate, 'device': device, 'sources': sources,
+        'distanceKm': distanceKm, 'averageHeartRate': averageHeartRate, 'device': device, 'model': model, 'sources': sources,
       };
   static Activity fromJson(Map<String, dynamic> j) => Activity(
         id: j['id'], kind: _byName(ActivityKind.values, j['kind'])!, startedAt: DateTime.parse(j['startedAt']),
         durationS: (j['durationS'] as num).toDouble(), distanceKm: (j['distanceKm'] as num).toDouble(),
-        averageHeartRate: j['averageHeartRate'], device: j['device'], sources: _strings(j['sources']),
+        averageHeartRate: j['averageHeartRate'], device: j['device'], model: j['model'], sources: _strings(j['sources']),
       );
 }
 

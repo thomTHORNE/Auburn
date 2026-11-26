@@ -56,9 +56,26 @@ ActivityKind? kindOf(Map<String, dynamic> summary) {
   return null;
 }
 
-/// The same workout from two providers is one activity: the same recording device, and starts no more than
-/// this far apart.
+/// The same workout from two providers is one activity: the same kind, starting no more than this far apart, from
+/// the same device. Where both name a serial, the serials decide; where either names none (intervals.icu's FIT
+/// files carry none), the watch models must match.
 const sameStart = Duration(seconds: 2);
+
+/// `suunto:Race S` and `suunto:Suunto Race S` are one model: lower case, the maker's name dropped from the front.
+String? normModel(String? m) {
+  if (m == null || !m.contains(':')) return null;
+  final i = m.indexOf(':');
+  final maker = m.substring(0, i).toLowerCase().trim();
+  var name = m.substring(i + 1).toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (name.startsWith('$maker ')) name = name.substring(maker.length + 1);
+  return name.isEmpty ? null : '$maker:$name';
+}
+
+bool sameDevice(String? deviceA, String? modelA, String? deviceB, String? modelB) {
+  if (deviceA != null && deviceB != null) return deviceA == deviceB;
+  final a = normModel(modelA), b = normModel(modelB);
+  return a != null && a == b;
+}
 
 /// Adds a session to [activities], or names the provider beside the activity it already is. Returns whether a
 /// new activity was made.
@@ -70,10 +87,13 @@ bool takeSession(List<Activity> activities, String providerKey, ProviderRecord r
   if (kind == null || start == null) return false;
   final source = '$providerKey|${r.id}';
   final device = r.device;
+  final model = r.model;
   final same = activities.where((a) => a.sources.contains(source) ||
-      (device != null && a.device == device && a.startedAt.difference(start).abs() <= sameStart)).firstOrNull;
+      (a.kind == kind && a.startedAt.difference(start).abs() <= sameStart && sameDevice(a.device, a.model, device, model))).firstOrNull;
   if (same != null) {
     if (!same.sources.contains(source)) same.sources.add(source);
+    same.device ??= device;
+    same.model ??= model;
     return false;
   }
   activities.add(Activity(
@@ -83,20 +103,20 @@ bool takeSession(List<Activity> activities, String providerKey, ProviderRecord r
     distanceKm: ((s['distanceM'] as num?)?.toDouble() ?? 0) / 1000,
     averageHeartRate: (s['hrAvgBpm'] as num?)?.toInt(),
     device: device,
+    model: model,
     sources: [source],
   ));
   return true;
 }
 
-/// Takes a provider out of every activity. An activity only it gave is removed; one another provider also gave
-/// keeps its values and loses the provider's name. Returns how many were removed.
-int forgetSource(List<Activity> activities, String providerKey) {
-  final before = activities.length;
-  for (final a in activities) {
-    a.sources.removeWhere((s) => s.startsWith('$providerKey|'));
+/// Every activity, made again from the archived sessions, so a rule learned later (or a record that gained its
+/// model) reaches what was pulled before.
+List<Activity> rebuildActivities(Iterable<ArchivedRecord> archived) {
+  final out = <Activity>[];
+  for (final r in archived) {
+    if (r.kind == 'session') takeSession(out, r.provider, ProviderRecord(r.json));
   }
-  activities.removeWhere((a) => a.sources.isEmpty);
-  return before - activities.length;
+  return out;
 }
 
 class Host extends ChangeNotifier {
@@ -192,7 +212,9 @@ class Host extends ChangeNotifier {
     }
     final dir = Directory('${_dir.path}/${_dirName(key)}');
     if (await dir.exists()) await dir.delete(recursive: true);
-    final removed = forgetSource(store.activities, key);
+    final before = store.activities.length;
+    store.activities = rebuildActivities(archive.values);
+    final removed = before - store.activities.length;
     store.save();
     final st = state(key)
       ..enabled = false
@@ -244,6 +266,7 @@ class Host extends ChangeNotifier {
     notifyListeners();
     var records = 0, newRecords = 0, updated = 0, files = 0, bytes = 0, mismatched = 0, activities = 0;
     final kinds = <String, int>{};
+    final activitiesBefore = store.activities.length;
     try {
       while (true) {
         final page = await provider.changes(st.cursor);
@@ -281,15 +304,17 @@ class Host extends ChangeNotifier {
               'archivedAt': DateTime.now().toIso8601String(),
             });
             newRecords++;
-          } else if (jsonEncode(known.json['summary']) != jsonEncode(r.json['summary'])) {
-            // The same files with a new summary: the summary is taken, the files stay as they are.
-            known.json['summary'] = r.json['summary'];
+          } else if (['summary', 'model', 'device', 'at'].any((k) => jsonEncode(known.json[k]) != jsonEncode(r.json[k]))) {
+            // The same files with a new summary or envelope: those are taken, the files stay as they are.
+            for (final k in ['summary', 'model', 'device', 'at']) {
+              known.json[k] = r.json[k];
+            }
             await File('${_dir.path}/${known.json['dir']}/record.json').writeAsString(jsonEncode(r.json), flush: true);
             updated++;
           }
-          if (r.kind == 'session' && takeSession(store.activities, key, r)) activities++;
         }
         st.cursor = page.cursor;
+        store.activities = rebuildActivities(archive.values);
         _saveIndex();
         _saveStates();
         store.save();
@@ -297,6 +322,7 @@ class Host extends ChangeNotifier {
         notifyListeners();
         if (!page.more || page.records.isEmpty) break;
       }
+      activities = store.activities.length - activitiesBefore;
       final kindList = (kinds.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => '${e.value} ${e.key}').join(', ');
       st.lastResult = records == 0
           ? 'Nothing new'
