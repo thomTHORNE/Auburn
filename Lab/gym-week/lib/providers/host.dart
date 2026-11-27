@@ -57,11 +57,11 @@ ActivityKind? kindOf(Map<String, dynamic> summary) {
 }
 
 /// The same workout from two providers is one activity: the same kind, starting no more than this far apart, from
-/// the same device. Where both name a serial, the serials decide; where either names none (intervals.icu's FIT
-/// files carry none), the watch models must match.
+/// the same device. Where both name a serial, the serials decide; where either names none (a FIT file may carry
+/// none), the device models must match.
 const sameStart = Duration(seconds: 2);
 
-/// `suunto:Race S` and `suunto:Suunto Race S` are one model: lower case, the maker's name dropped from the front.
+/// `maker:Model X` and `maker:Maker Model X` are one model: lower case, the maker's name dropped from the front.
 String? normModel(String? m) {
   if (m == null || !m.contains(':')) return null;
   final i = m.indexOf(':');
@@ -328,7 +328,8 @@ class Host extends ChangeNotifier {
           ? 'Nothing new'
           : '$records records ($kindList) · $newRecords archived, $files files, ${bytes ~/ 1024} KB'
               '${updated == 0 ? '' : ', $updated given new summaries'}'
-              '${mismatched == 0 ? ', every file matched' : ', $mismatched FILES DID NOT MATCH'} · $activities new activities';
+              '${mismatched == 0 ? ', every file matched' : ', $mismatched FILES DID NOT MATCH'} · '
+              '${activities > 0 ? '$activities new activities' : activities < 0 ? '${-activities} activities merged with another provider\'s' : 'no new activities'}';
     } on Object catch (e) {
       st.lastResult = 'Stopped after $records records: $e';
     } finally {
