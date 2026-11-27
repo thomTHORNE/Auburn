@@ -45,6 +45,7 @@ class CardioScreen extends StatelessWidget {
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final s in a.sources) Tag(names[s.split('|').first] ?? s.split('|').first),
                     if (a.device != null) Tag(a.device!),
+                    if (a.model != null) Tag(a.model!),
                   ]),
                 ]),
               ),
